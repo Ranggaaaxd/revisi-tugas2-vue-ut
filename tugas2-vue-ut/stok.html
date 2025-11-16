@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stok Bahan Ajar - UT</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app" class="container">
+        <nav>
+            <a href="stok.html" class="active">Manajemen Stok</a>
+            <a href="tracking.html">Tracking DO</a>
+        </nav>
+
+        <h1>Halaman Stok Bahan Ajar</h1>
+
+        <div class="filter-section">
+            <h2>Filter & Urutkan Data</h2>
+            <div class="form-group">
+                <label for="filter-ut">Filter Berdasarkan UT-Daerah:</label>
+                <select id="filter-ut" v-model="filter.upbjj">
+                    <option value="">Semua UT-Daerah</option>
+                    <option v-for="ut in upbjjList" :value="ut">{{ ut }}</option>
+                </select>
+            </div>
+             <div class="form-group" v-if="filter.upbjj">
+                <label for="filter-kategori">Filter Berdasarkan Kategori di {{ filter.upbjj }}:</label>
+                <select id="filter-kategori" v-model="filter.kategori">
+                    <option value="">Semua Kategori</option>
+                    <option v-for="kat in availableKategori" :value="kat">{{ kat }}</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <input type="checkbox" id="filter-menipis" v-model="filter.kritis" style="width: auto;">
+                <label for="filter-menipis">Hanya tampilkan stok untuk di-reorder</label>
+            </div>
+            <button @click="sortBy('judul')">Urutkan Judul</button>
+            <button @click="sortBy('qty')">Urutkan Stok</button>
+            <button @click="sortBy('harga')">Urutkan Harga</button>
+            <button @click="resetFilters" class="reset">Reset Filter</button>
+        </div>
+
+        <h2>Daftar Stok</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Kode / Judul</th>
+                    <th>Kategori</th>
+                    <th>UT-Daerah</th>
+                    <th>Lokasi Rak</th>
+                    <th>Harga</th>
+                    <th>Qty</th>
+                    <th>Safety Stok</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-if="filteredStok.length === 0">
+                    <td colspan="9" style="text-align: center;">Tidak ada data yang sesuai dengan filter.</td>
+                </tr>
+                <tr v-for="item in filteredStok" :key="item.kode">
+                    <td>
+                        <strong>{{ item.kode }}</strong><br>
+                        {{ item.judul }}
+                    </td>
+                    <td>{{ item.kategori }}</td>
+                    <td>{{ item.upbjj }}</td>
+                    <td>{{ item.lokasiRak }}</td>
+                    <td>Rp {{ item.harga.toLocaleString('id-ID') }}</td>
+                    <td>{{ item.qty }}</td>
+                    <td>{{ item.safety }}</td>
+                    <td>
+                        <span v-if="item.qty === 0" class="status-kosong">Kosong</span>
+                        <span v-else-if="item.qty < item.safety" class="status-menipis">Menipis</span>
+                        <span v-else class="status-aman">Aman</span>
+                    </td>
+                    <td>
+                        <button @click="openEditModal(item)" class="edit-btn">Edit</button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="form-section">
+            <h2>Tambah Data Bahan Ajar Baru</h2>
+            <form @submit.prevent="addStok">
+                <div class="form-group">
+                    <label>Kode Mata Kuliah:</label>
+                    <input type="text" v-model="newStok.kode" required>
+                </div>
+                <div class="form-group">
+                    <label>Judul:</label>
+                    <input type="text" v-model="newStok.judul" required>
+                </div>
+                 <div class="form-group">
+                    <label>Kategori:</label>
+                    <select v-model="newStok.kategori" required>
+                        <option disabled value="">Pilih Kategori</option>
+                        <option v-for="kat in kategoriList" :value="kat">{{ kat }}</option>
+                    </select>
+                </div>
+                 <div class="form-group">
+                    <label>UPBJJ:</label>
+                    <select v-model="newStok.upbjj" required>
+                         <option disabled value="">Pilih UT-Daerah</option>
+                        <option v-for="ut in upbjjList" :value="ut">{{ ut }}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Lokasi Rak:</label>
+                    <input type="text" v-model="newStok.lokasiRak" required>
+                </div>
+                 <div class="form-group">
+                    <label>Harga:</label>
+                    <input type="number" v-model.number="newStok.harga" required>
+                </div>
+                <div class="form-group">
+                    <label>Jumlah Stok (Qty):</label>
+                    <input type="number" v-model.number="newStok.qty" required>
+                </div>
+                 <div class="form-group">
+                    <label>Safety Stok:</label>
+                    <input type="number" v-model.number="newStok.safety" required>
+                </div>
+                <button type="submit">Tambah Stok</button>
+            </form>
+        </div>
+
+        <div class="modal-overlay" v-if="showEditModal">
+            <div class="modal-content">
+                <h2>Edit Data Bahan Ajar</h2>
+                <form @submit.prevent="saveChanges">
+                    <div class="form-group">
+                        <label>Kode Mata Kuliah:</label>
+                        <input type="text" v-model="editingStok.kode" readonly style="background-color: #e9ecef;">
+                    </div>
+                    <div class="form-group">
+                        <label>Judul:</label>
+                        <input type="text" v-model="editingStok.judul" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori:</label>
+                        <select v-model="editingStok.kategori" required>
+                            <option v-for="kat in kategoriList" :value="kat">{{ kat }}</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Lokasi Rak:</label>
+                        <input type="text" v-model="editingStok.lokasiRak" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Harga:</label>
+                        <input type="number" v-model.number="editingStok.harga" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Jumlah Stok (Qty):</label>
+                        <input type="number" v-model.number="editingStok.qty" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Safety Stok:</label>
+                        <input type="number" v-model.number="editingStok.safety" required>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="submit">Simpan Perubahan</button>
+                        <button type="button" @click="closeEditModal" class="reset">Batal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/vue@2"></script>
+    <script src="js/dataBahanAjar.js"></script>
+    <script src="js/stok-app.js"></script>
+</body>
+</html>
